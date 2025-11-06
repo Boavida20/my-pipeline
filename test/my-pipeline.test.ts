@@ -1,17 +1,75 @@
-// import * as cdk from 'aws-cdk-lib/core';
-// import { Template } from 'aws-cdk-lib/assertions';
-// import * as MyPipeline from '../lib/my-pipeline-stack';
+import * as cdk from 'aws-cdk-lib';
+import { Template } from 'aws-cdk-lib/assertions';
+import { ApplicationStack, ApplicationStage } from '../lib/my-pipeline-stack';
 
-// example test. To run these tests, uncomment this file along with the
-// example resource in lib/my-pipeline-stack.ts
-test('SQS Queue Created', () => {
-//   const app = new cdk.App();
-//     // WHEN
-//   const stack = new MyPipeline.MyPipelineStack(app, 'MyTestStack');
-//     // THEN
-//   const template = Template.fromStack(stack);
+describe('MyPipeline Application Tests', () => {
+  test('Application Stack Resources Created', () => {
+    const app = new cdk.App();
+    const stack = new ApplicationStack(app, 'MyTestApplicationStack', {
+      env: { account: '123456789012', region: 'us-east-1' }
+    });
+    const template = Template.fromStack(stack);
 
-//   template.hasResourceProperties('AWS::SQS::Queue', {
-//     VisibilityTimeout: 300
-//   });
+    // Verify S3 bucket is created
+    template.hasResourceProperties('AWS::S3::Bucket', {
+      WebsiteConfiguration: {
+        IndexDocument: 'index.html',
+        ErrorDocument: 'error.html'
+      }
+    });
+
+    // Verify Lambda function is created
+    template.hasResourceProperties('AWS::Lambda::Function', {
+      Runtime: 'nodejs18.x',
+      Handler: 'index.handler'
+    });
+  });
+
+  test('Outputs are created', () => {
+    const app = new cdk.App();
+    const stack = new ApplicationStack(app, 'MyTestApplicationStack', {
+      env: { account: '123456789012', region: 'us-east-1' }
+    });
+    const template = Template.fromStack(stack);
+
+    // Check that outputs exist
+    template.hasOutput('BucketWebsiteURL', {});
+    template.hasOutput('LambdaFunctionArn', {});
+  });
+
+  test('Application Stage Contains Stack', () => {
+    const app = new cdk.App();
+    const stage = new ApplicationStage(app, 'TestStage', {
+      env: { account: '123456789012', region: 'us-east-1' }
+    });
+
+    // Verify the stage contains the application stack
+    expect(stage.node.children).toHaveLength(1);
+    expect(stage.node.children[0].constructor.name).toBe('ApplicationStack');
+  });
+
+  test('S3 Bucket Has Correct Configuration', () => {
+    const app = new cdk.App();
+    const stack = new ApplicationStack(app, 'MyTestApplicationStack', {
+      env: { account: '123456789012', region: 'us-east-1' }
+    });
+    const template = Template.fromStack(stack);
+
+    // Verify bucket has correct name and website configuration
+    template.hasResourceProperties('AWS::S3::Bucket', {
+      BucketName: 'my-website-123456789012-us-east-1',
+      WebsiteConfiguration: {
+        IndexDocument: 'index.html',
+        ErrorDocument: 'error.html'
+      }
+    });
+
+    // Verify bucket has public access block configuration
+    template.hasResourceProperties('AWS::S3::Bucket', {
+      PublicAccessBlockConfiguration: {
+        BlockPublicAcls: true,
+        IgnorePublicAcls: true
+      }
+    });
+  });
 });
